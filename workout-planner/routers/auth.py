@@ -41,55 +41,19 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 security = HTTPBearer(auto_error=False)  # Don't auto-error so we can handle dev mode
 
 
-def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> TokenData:
-    """Dependency to extract and validate current user from JWT token.
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+) -> TokenData:
+    from core.internal_identity import authenticate_internal
 
-    In development mode with DISABLE_AUTH=true, returns a stub user without authentication.
-    """
-    settings = get_settings()
+    user_id = authenticate_internal(
+        credentials.credentials if credentials else None
+    )
 
-    # Environment override for test/dev flows
-    disable_auth_env = os.getenv("DISABLE_AUTH", "").lower() == "true"
-
-    # Development mode bypass only when no credentials are provided
-    if (settings.disable_auth or disable_auth_env) and settings.environment == "development" and credentials is None:
-        log.info("auth_bypassed_dev_mode", extra={"stub_user": "user-123"})
-        return TokenData(
-            user_id="user-123",
-            email="dev@example.com",
-            jti="dev-stub-token",
-            exp=None
-        )
-
-    # Production mode - require authentication
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    token = credentials.credentials
-    token_data = decode_token(token)
-    if token_data is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Check if token is blacklisted
-    if token_data.jti and is_token_blacklisted(token_data.jti):
-        log.warning("auth_token_blacklisted", extra={"jti": token_data.jti, "user_id": token_data.user_id})
-        metrics.record_domain_event("auth_token_blacklisted")
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has been revoked",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return token_data
-
+    return TokenData(
+        user_id=user_id,
+        email="owner@rumm-os.local",
+    )
 
 def get_admin_user(current_user: TokenData = Depends(get_current_user)) -> TokenData:
     """Dependency to check if current user is an admin.

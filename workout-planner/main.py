@@ -157,3 +157,15 @@ def murph_metrics(workout: WorkoutData):
 app.include_router(legacy_router, prefix=config.versioned_prefix)
 if config.api_prefix != config.versioned_prefix:
     app.include_router(legacy_router, prefix=config.api_prefix, include_in_schema=False)
+
+
+from core.internal_middleware import InternalAuthenticationMiddleware
+
+app.add_middleware(InternalAuthenticationMiddleware)
+
+
+
+from routers.activity import router as activity_router
+
+app.include_router(activity_router, prefix="/v1")
+

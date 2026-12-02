@@ -250,6 +250,18 @@ app.include_router(router, prefix=config.versioned_prefix)
 app.include_router(artemis_router.router, prefix=config.api_prefix, include_in_schema=False)
 app.include_router(router, prefix=config.api_prefix, include_in_schema=False)
 
+
+
+from core.internal_middleware import InternalAuthenticationMiddleware
+
+app.add_middleware(InternalAuthenticationMiddleware)
+
+
+
+from routers.consumption import router as consumption_router
+
+app.include_router(consumption_router, prefix="/v1")
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=settings.port)

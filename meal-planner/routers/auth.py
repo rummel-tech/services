@@ -35,23 +35,18 @@ def _fetch_public_key() -> Optional[str]:
     return None
 
 
-def require_token(authorization: Optional[str] = Header(None)) -> TokenData:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing token")
-    raw = authorization.split(" ", 1)[1]
-    try:
-        unverified = jwt.get_unverified_claims(raw)
-    except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    if unverified.get("iss") == "artemis-auth":
-        pub_key = _fetch_public_key()
-        if pub_key:
-            try:
-                payload = jwt.decode(raw, pub_key, algorithms=["RS256"], issuer="artemis-auth")
-                return TokenData(user_id=payload["sub"], email=payload.get("email", ""))
-            except JWTError as e:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {e}")
-        if os.getenv("ENVIRONMENT", "development") != "production":
-            return TokenData(user_id=unverified.get("sub", "dev-user"), email=unverified.get("email", ""))
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Auth service unavailable")
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unsupported token issuer")
+def require_token(
+    authorization: Optional[str] = Header(None),
+) -> TokenData:
+    from core.internal_identity import authenticate_internal
+
+    scheme, _, token = (authorization or "").partition(" ")
+
+    if scheme.lower() != "bearer":
+        raise HTTPException(401, "Authentication required")
+
+    return TokenData(
+        user_id=authenticate_internal(token),
+        email="owner@rumm-os.local",
+    )
+

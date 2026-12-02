@@ -15,10 +15,10 @@ if not USE_SQLITE:
         import psycopg2
         from psycopg2.extras import RealDictCursor
         from psycopg2 import pool
-    except ImportError:
-        USE_SQLITE = True
-        DATABASE_URL = "sqlite:///fitness_dev.db"
-        logger.warning("psycopg2 not available, falling back to SQLite")
+    except ImportError as exc:
+        raise RuntimeError(
+            "PostgreSQL driver is required"
+        ) from exc
 
 _pg_pool = None
 _pg_init_lock = threading.Lock()
@@ -27,7 +27,7 @@ _pg_initialized = False
 def init_pg_pool():
     global _pg_pool
     if not USE_SQLITE and _pg_pool is None:
-        _pg_pool = psycopg2.pool.SimpleConnectionPool(1, 20, dsn=DATABASE_URL)
+        _pg_pool = psycopg2.pool.ThreadedConnectionPool(1, 5, dsn=DATABASE_URL)
 
 def close_pg_pool():
     global _pg_pool
@@ -455,6 +455,7 @@ def init_postgres():
             _pg_initialized = True
         except Exception as e:
             logger.error(f"Postgres initialization failed: {e}")
+            raise
 
 if USE_SQLITE:
     init_sqlite()
