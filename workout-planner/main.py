@@ -169,3 +169,6 @@ from routers.activity import router as activity_router
 
 app.include_router(activity_router, prefix="/v1")
 
+
+from routers.training import router as training_router
+app.include_router(training_router, prefix="/v1")
